@@ -1,0 +1,10 @@
+include: package:flutter_lints/flutter.yaml
+analyzer:
+  errors:
+    # FlutterFlow's generated header imports files a single action may not use.
+    unused_import: ignore
+    deprecated_member_use: ignore
+  exclude:
+    - build/**
+    - android/**
+    - web/**

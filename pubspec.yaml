@@ -1,0 +1,32 @@
+name: tollwall
+description: >-
+  Paywalls, subscriptions and entitlements for Flutter and FlutterFlow apps, powered by TollWall.
+  Hosted paywalls, on-device placement rules, a test store, Stripe web checkout, Google Play and
+  App Store purchases.
+version: 0.1.0
+homepage: https://tollwall.com/docs/flutter
+repository: https://github.com/TritonAgency/tollwall-flutter
+issue_tracker: https://github.com/TritonAgency/tollwall-flutter/issues
+documentation: https://tollwall.com/docs/flutter
+topics: [paywall, subscriptions, in-app-purchase, monetization, flutterflow]
+
+environment:
+  sdk: ">=3.6.0 <4.0.0"
+  flutter: ">=3.27.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  crypto: ^3.0.3
+  http: ">=1.1.0 <2.0.0"
+  in_app_purchase: ^3.2.0
+  package_info_plus: ">=8.0.0 <11.0.0"
+  shared_preferences: ^2.2.0
+  url_launcher: ^6.2.0
+  webview_flutter: ^4.8.0
+
+dev_dependencies:
+  flutter_lints: ">=4.0.0 <7.0.0"
+  flutter_test:
+    sdk: flutter
+
