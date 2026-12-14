@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:tollwall/tollwall.dart';
 
-// A public TEST key: the built-in test store, no real charges. Replace it with your project's key.
-const tollwallKey = 'tw_pk_test_3z3mk33pybzbpyor27ogyxghckysgwpp';
+// Your project's public TEST key (built-in test store, no real charges), passed at build time:
+//   flutter run --dart-define=TOLLWALL_KEY=tw_pk_test_...
+// Without it the app runs on a placeholder: the SDK fails open and the paywall cannot load.
+const tollwallKey = String.fromEnvironment('TOLLWALL_KEY', defaultValue: 'tw_pk_test_REPLACE_ME');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

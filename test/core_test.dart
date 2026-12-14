@@ -295,6 +295,57 @@ void main() {
       expect(b, {'app_user_id': core.userId, 'store': 'play_store', 'product_identifier': 'pro_monthly', 'purchase_token': 'play-token-pro.monthly'});
     });
 
+    test('Google Play: buys the play_store_product_id from the config; an explicit storeProductIds entry still wins', () async {
+      final api = FakeApi()..config = configJson(stores: ['play_store'], playStoreId: 'com.demo.pro.monthly');
+      final play = FakeNativeStore('play_store');
+      final core = makeCore(api, native: play);
+      await core.start();
+      await core.refreshConfig(force: true);
+      expect((await core.purchase('pro_monthly', FakeUi())).status, PurchaseStatus.purchased);
+      expect(play.bought, ['com.demo.pro.monthly']);
+
+      final api2 = FakeApi()..config = configJson(stores: ['play_store'], playStoreId: 'com.demo.pro.monthly');
+      final play2 = FakeNativeStore('play_store');
+      final core2 = makeCore(api2, native: play2, options: const TollwallOptions(storeProductIds: {'pro_monthly': 'override.id'}));
+      await core2.start();
+      await core2.refreshConfig(force: true);
+      await core2.purchase('pro_monthly', FakeUi());
+      expect(play2.bought, ['override.id']);
+
+      // Purchases that arrive on their own are matched by the config's Play id.
+      play.ctrl.add(const NativePurchase(storeProductId: 'com.demo.pro.monthly', purchaseToken: 'tok-y'));
+      await settle();
+      expect(api.body(api.to('POST', '/receipts').last)['product_identifier'], 'pro_monthly');
+    });
+
+    test('a purchase started from a paywall sends its attribution on the receipt; restores do not', () async {
+      final api = FakeApi()..config = configJson(stores: ['play_store'], playStoreId: 'com.demo.pro.monthly');
+      final play = FakeNativeStore('play_store');
+      final core = makeCore(api, native: play);
+      await core.start();
+      await core.refreshConfig(force: true);
+      const via = PaywallInfo(placement: 'export', paywallId: paywallId, ruleId: 'rule_1', variantId: 'var_a', gated: true);
+      expect((await core.purchase('pro_monthly', FakeUi(), via: via)).status, PurchaseStatus.purchased);
+      final b = api.body(api.to('POST', '/receipts').single);
+      expect(b, {'app_user_id': core.userId, 'store': 'play_store', 'product_identifier': 'pro_monthly', 'purchase_token': 'play-token-com.demo.pro.monthly', 'paywall_id': paywallId, 'placement': 'export', 'variant_id': 'var_a'});
+
+      play.owned = [const NativePurchase(storeProductId: 'com.demo.pro.monthly', purchaseToken: 'tok-old', restored: true)];
+      await core.restore(via: via);
+      final restored = api.body(api.to('POST', '/receipts').last);
+      expect(restored['purchase_token'], 'tok-old');
+      expect(restored.keys, isNot(contains('paywall_id')));
+    });
+
+    test('App Store: a paywall purchase carries attribution without a variant when there is none', () async {
+      final api = FakeApi()..config = configJson(stores: ['app_store'], appStoreId: 'com.demo.pro.monthly');
+      final core = makeCore(api, native: FakeNativeStore('app_store'), platform: 'ios');
+      await core.start();
+      await core.refreshConfig(force: true);
+      await core.purchase('pro_monthly', FakeUi(), via: const PaywallInfo(placement: 'export', paywallId: paywallId, gated: true));
+      final b = api.body(api.to('POST', '/receipts').single);
+      expect((b['paywall_id'], b['placement'], b.containsKey('variant_id')), (paywallId, 'export', false));
+    });
+
     test('App Store: sends the StoreKit 2 JWS; products without a store id use the web checkout', () async {
       final api = FakeApi()..config = configJson(stores: ['test', 'app_store'], appStoreId: 'com.demo.pro.monthly');
       final apple = FakeNativeStore('app_store');

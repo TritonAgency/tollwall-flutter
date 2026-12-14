@@ -12,7 +12,7 @@ import 'package:tollwall/tollwall.dart';
 const testKey = 'tw_pk_test_abcdefghijkl';
 const paywallId = 'pw_1';
 
-Map<String, Object?> configJson({bool gated = true, bool signedRequired = false, List<String> stores = const ['test'], String? appStoreId}) => {
+Map<String, Object?> configJson({bool gated = true, bool signedRequired = false, List<String> stores = const ['test'], String? appStoreId, String? playStoreId}) => {
       'project': {'id': 'prj_1', 'name': 'Demo'},
       'environment': 'test',
       'signed_user_ids_required': signedRequired,
@@ -28,6 +28,7 @@ Map<String, Object?> configJson({bool gated = true, bool signedRequired = false,
           'entitlements': ['pro'],
           'stores': stores,
           'app_store_product_id': appStoreId,
+          'play_store_product_id': playStoreId,
         }
       ],
       'offerings': [],
@@ -212,7 +213,7 @@ Core makeCore(FakeApi api,
     httpClient: api.client,
     platform: platform,
     clock: clock?.call,
-    device: () => {'platform': platform, 'sdk_version': '0.1.0'},
+    device: () => {'platform': platform, 'sdk_version': '0.1.1'},
     newUuid: () => '00000000-0000-4000-8000-00000000000${n++}',
     nativeStore: native,
     requestedUserId: appUserId,

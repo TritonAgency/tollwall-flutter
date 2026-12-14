@@ -830,7 +830,7 @@ class Core {
     _purchaseInFlight = true;
     try {
       final p = product(productIdentifier);
-      if (await _useNative(p)) return await _buyNative(userId, p!, fields);
+      if (await _useNative(p)) return await _buyNative(userId, p!, fields, via);
       final body = <String, Object?>{'app_user_id': userId, 'product_identifier': productIdentifier};
       if (via != null) {
         body['paywall_id'] = via.paywallId;
@@ -898,7 +898,7 @@ class Core {
     return _canceled(userId, productIdentifier, fields);
   }
 
-  Future<PurchaseResult> _buyNative(String userId, ProductDef p, Map<String, Object?> fields) async {
+  Future<PurchaseResult> _buyNative(String userId, ProductDef p, Map<String, Object?> fields, PaywallInfo? via) async {
     final native = nativeStore!;
     final r = await native.buy(storeProductIdFor(p)!, subscription: p.type == 'subscription', appUserId: userId);
     switch (r.status) {
@@ -909,15 +909,16 @@ class Core {
       case NativeBuyStatus.error:
         throw ApiError(0, 'store_error', r.message ?? 'The store could not complete the purchase');
       case NativeBuyStatus.purchased:
-        final info = await _submitReceipt(userId, r.purchase!, p.identifier);
+        final info = await _submitReceipt(userId, r.purchase!, p.identifier, via: via);
         await native.finish(r.purchase!);
         if (info == null || info.activeEntitlements.isEmpty) throw const ApiError(200, 'internal', 'The purchase granted nothing');
         return _completed(userId, p.identifier, fields, info);
     }
   }
 
-  /// Sends a store purchase to `POST /v1/sdk/receipts`.
-  Future<CustomerInfo?> _submitReceipt(String userId, NativePurchase purchase, String? productIdentifier) async {
+  /// Sends a store purchase to `POST /v1/sdk/receipts`. [via] is the paywall the purchase started
+  /// from; restores and purchases that arrive on their own carry no attribution (SPEC §4).
+  Future<CustomerInfo?> _submitReceipt(String userId, NativePurchase purchase, String? productIdentifier, {PaywallInfo? via}) async {
     final native = nativeStore!;
     productIdentifier ??= _config?.products.values.where((p) => storeProductIdFor(p) == purchase.storeProductId).firstOrNull?.identifier;
     final body = <String, Object?>{'app_user_id': userId, 'store': native.store};
@@ -933,6 +934,11 @@ class Core {
       } else {
         body['transaction_id'] = purchase.transactionId;
       }
+    }
+    if (via != null) {
+      body['paywall_id'] = via.paywallId;
+      body['placement'] = via.placement;
+      if (via.variantId != null) body['variant_id'] = via.variantId;
     }
     return applyCustomer(userId, await api.receipt(body, await signatureFor(userId)));
   }
