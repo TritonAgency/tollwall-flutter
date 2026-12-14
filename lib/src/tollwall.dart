@@ -15,6 +15,7 @@ import 'core/config.dart';
 import 'core/core.dart';
 import 'core/native_store.dart';
 import 'core/storage.dart';
+import 'events.dart';
 import 'flutter/iap_store.dart';
 import 'flutter/paywall_page.dart';
 import 'models.dart';
@@ -33,6 +34,7 @@ class Tollwall {
   static IapStore? _iap;
   static _Lifecycle? _lifecycle;
   static Future<void>? _configuring;
+  static final EventHub _hub = EventHub();
 
   static bool get isConfigured => _core != null;
 
@@ -101,6 +103,7 @@ class Tollwall {
         log: Logger(options.logLevel, debugPrint),
         requestedUserId: appUserId,
         requestedSignature: userSignature,
+        eventHub: _hub,
       );
       _core = core;
       _lifecycle = _Lifecycle(core);
@@ -191,6 +194,17 @@ class Tollwall {
 
   /// Paywall, purchase, restore and customer events.
   static Stream<TollwallEvent> get events => _core?.events ?? const Stream.empty();
+
+  /// Calls [listener] with each analytics event the SDK handles, so you can forward it to your
+  /// own analytics tool. Synchronous, on the UI isolate, after the SDK handled the event. A
+  /// listener that throws is ignored. Works before [configure] too. Returns a function that
+  /// removes the listener.
+  ///
+  /// ```dart
+  /// final stop = Tollwall.onEvent((e) => analytics.log(e.name, e.properties));
+  /// Tollwall.onEvent(ClarityAdapter(sendCustomEvent: Clarity.sendCustomEvent, setCustomTag: Clarity.setCustomTag).call);
+  /// ```
+  static void Function() onEvent(TollwallEventListener listener) => _hub.add(listener);
 
   /// The current customer's id (`$tw_anon:<uuid>` while anonymous).
   static String get appUserId => _c.userId;

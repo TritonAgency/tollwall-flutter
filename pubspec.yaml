@@ -3,7 +3,7 @@ description: >-
   Paywalls, subscriptions and entitlements for Flutter and FlutterFlow apps, powered by TollWall.
   Hosted paywalls, on-device placement rules, a test store, Stripe web checkout, Google Play and
   App Store purchases.
-version: 0.1.1
+version: 0.2.0
 homepage: https://tollwall.com/docs/flutter
 repository: https://github.com/TritonAgency/tollwall-flutter
 issue_tracker: https://github.com/TritonAgency/tollwall-flutter/issues

@@ -7,6 +7,7 @@ import 'package:tollwall/src/core/config.dart';
 import 'package:tollwall/src/core/core.dart';
 import 'package:tollwall/src/core/native_store.dart';
 import 'package:tollwall/src/core/storage.dart';
+import 'package:tollwall/src/events.dart';
 import 'package:tollwall/tollwall.dart';
 
 const testKey = 'tw_pk_test_abcdefghijkl';
@@ -204,10 +205,12 @@ Core makeCore(FakeApi api,
     String? appUserId,
     String? signature,
     NativeStore? native,
-    String platform = 'android'}) {
+    String platform = 'android',
+    String apiKey = testKey,
+    EventHub? eventHub}) {
   var n = 0;
   return Core(
-    apiKey: testKey,
+    apiKey: apiKey,
     options: options,
     store: store ?? MemoryStore(),
     httpClient: api.client,
@@ -218,6 +221,7 @@ Core makeCore(FakeApi api,
     nativeStore: native,
     requestedUserId: appUserId,
     requestedSignature: signature,
+    eventHub: eventHub,
   );
 }
 
