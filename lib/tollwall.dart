@@ -7,6 +7,7 @@
 /// ```
 library;
 
+export 'src/events.dart' show ClarityAdapter, TollwallAnalyticsEvent, TollwallEventListener;
 export 'src/models.dart';
 export 'src/options.dart';
 export 'src/tollwall.dart' show Tollwall, TollwallProduct;

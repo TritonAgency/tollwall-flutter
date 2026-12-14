@@ -23,7 +23,7 @@ dependencies:
   tollwall:
     git:
       url: https://github.com/TritonAgency/tollwall-flutter.git
-      ref: v0.1.1
+      ref: v0.2.0
 ```
 
 Once published: `flutter pub add tollwall`.
@@ -92,6 +92,35 @@ customer updated):
 Tollwall.events.listen((e) {
   if (e is PurchaseCompleted) analytics.log('purchase', e.productIdentifier);
 });
+```
+
+### Use your own analytics
+
+`Tollwall.onEvent` hands you each analytics event right after the SDK handled it, so you can send
+it to any tool from the app. It runs synchronously on the UI isolate, works before `configure`, and
+a listener that throws is ignored: it never blocks a paywall or a purchase.
+
+```dart
+final stop = Tollwall.onEvent((e) => analytics.log(e.name, e.properties));
+stop(); // later, to remove it
+```
+
+`e.name` is one of `placement_registered`, `paywall_open`, `paywall_close`, `paywall_decline`,
+`holdout`, `purchase_start`, `purchase_cancel`, `purchase_fail`, `purchase_complete`, `restore`,
+or `entitlements_changed` (the customer's active entitlements changed; not sent for the first
+load). `e.properties` is a flat map; a key is left out when unknown: `placement`, `paywall_id`,
+`variant_id`, `rule_id`, `product_identifier`, `environment` (`test` or `live`), and
+`entitlements` (comma-separated active entitlement ids) on `entitlements_changed`,
+`purchase_complete` and `restore`. It never contains the customer id.
+
+Microsoft Clarity: pass your Clarity SDK's two functions (TollWall does not depend on
+`clarity_flutter`). Each property becomes a custom tag `tollwall_<key>`, then the event is sent as
+`tollwall_<name>`, the same names TollWall uses server-side:
+
+```dart
+import 'package:clarity_flutter/clarity_flutter.dart';
+
+Tollwall.onEvent(ClarityAdapter(sendCustomEvent: Clarity.sendCustomEvent, setCustomTag: Clarity.setCustomTag).call);
 ```
 
 ### Customer ids and user signatures
@@ -166,6 +195,7 @@ the app by itself:
 | `manageSubscriptionsUrl()`, `openManageSubscriptions()` | A fresh, short-lived link to the subscription page; or open it. |
 | `handleDeepLink(uri)` | Hands over the web checkout return link. |
 | `events` | Stream of `TollwallEvent`s. |
+| `onEvent(listener)` | Analytics events for your own tools (see below). Returns a function that removes the listener. |
 | `appUserId`, `products`, `isConfigured`, `version`, `flush()` | |
 
 `TollwallOptions`: `returnUrl`, `logLevel` (default `warn`), `customerInfoStaleness` (5 min),

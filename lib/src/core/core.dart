@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../events.dart';
 import '../models.dart';
 import '../options.dart';
 import 'api.dart';
@@ -110,13 +111,16 @@ class Core {
     Logger? log,
     this.requestedUserId,
     this.requestedSignature,
+    EventHub? eventHub,
   })  : _store = store,
+        eventHub = eventHub ?? EventHub(),
         _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch),
         _device = device,
         _newUuid = newUuid,
         log = log ?? Logger(options.logLevel, (_) {}) {
     api = Api(httpClient, options.apiBaseUrl, apiKey, {'X-Tollwall-Platform': platform, ...clientHeaders}, options.requestTimeout);
     _events = EventQueue(_store, _clock);
+    this.eventHub.warn = this.log.warn;
   }
 
   static const fileIdentity = 'identity';
@@ -138,6 +142,9 @@ class Core {
   final String? requestedUserId;
   final String? requestedSignature;
   late final Api api;
+
+  /// The `onEvent` listeners (SPEC §8.3).
+  final EventHub eventHub;
 
   final KeyValueStore _store;
   final int Function() _clock;
@@ -167,6 +174,9 @@ class Core {
   bool _purchaseInFlight = false;
   StreamSubscription<NativePurchase>? _nativeSub;
   bool _closed = false;
+
+  /// The active entitlements the listeners last heard about; null before the first load.
+  String? _lastEntitlements;
 
   final StreamController<TollwallEvent> _eventsOut = StreamController<TollwallEvent>.broadcast();
   final StreamController<CustomerInfo?> _infoOut = StreamController<CustomerInfo?>.broadcast();
@@ -269,6 +279,7 @@ class Core {
       final info = CustomerInfo.fromJson(_readJson(savedCustomer['body'] as String?), id.appUserId);
       if (info != null) {
         _info = info;
+        _lastEntitlements = _entitlementList(info);
         _customerFetchedAt = (savedCustomer['fetched_at'] as num?)?.toInt() ?? 0;
         _infoOut.add(info);
       }
@@ -568,6 +579,39 @@ class Core {
   void _setInfo(CustomerInfo? info) {
     _info = info;
     if (!_infoOut.isClosed) _infoOut.add(info);
+    if (info != null) {
+      // After a sign-out (null) the comparison is with the previous customer's set: what the app
+      // last saw through hasEntitlement.
+      final now = _entitlementList(info);
+      final before = _lastEntitlements;
+      _lastEntitlements = now;
+      if (before != null && before != now) _notify('entitlements_changed', const {}, entitlements: now);
+    }
+  }
+
+  static String _entitlementList(CustomerInfo info) => (info.activeEntitlements.toSet().toList()..sort()).join(',');
+
+  static const _eventKeys = ['placement', 'paywall_id', 'variant_id', 'rule_id', 'product_identifier'];
+
+  /// `test` or `live`, from the key; null when the key says neither.
+  String? get environment => apiKey.startsWith('tw_pk_test_')
+      ? 'test'
+      : apiKey.startsWith('tw_pk_live_')
+          ? 'live'
+          : null;
+
+  /// Tells the `onEvent` listeners about [name] (SPEC §8.3). Synchronous; never throws.
+  void _notify(String name, Map<String, Object?>? fields, {String? entitlements}) {
+    if (_closed || !eventHub.hasListeners) return;
+    final props = <String, Object>{};
+    for (final k in _eventKeys) {
+      final v = fields?[k];
+      if (v is String || v is num || v is bool) props[k] = v!;
+    }
+    final env = environment;
+    if (env != null) props['environment'] = env;
+    if (entitlements != null) props['entitlements'] = entitlements;
+    eventHub.dispatch(TollwallAnalyticsEvent(name, Map.unmodifiable(props)));
   }
 
   void emit(TollwallEvent e) {
@@ -633,7 +677,7 @@ class Core {
       }
       final info = await applyCustomer(userId, await api.restore(userId, await signatureFor(userId)));
       if (info == null) throw const ApiError(200, 'internal', 'Unexpected restore response');
-      track('restore', userId, _fields(via, null));
+      track('restore', userId, _fields(via, null), entitlements: _entitlementList(info));
       emit(RestoreCompleted(info));
       return info;
     } catch (e) {
@@ -958,7 +1002,7 @@ class Core {
   }
 
   PurchaseResult _completed(String userId, String productIdentifier, Map<String, Object?> fields, CustomerInfo info) {
-    track('purchase_complete', userId, fields);
+    track('purchase_complete', userId, fields, entitlements: _entitlementList(info));
     emit(PurchaseCompleted(productIdentifier, info));
     return PurchaseResult(PurchaseStatus.purchased, customerInfo: info);
   }
@@ -1004,8 +1048,8 @@ class Core {
 
   // ------------------------------------------------------------------ events
 
-  /// Queues an analytics event. Null fields are left out.
-  void track(String name, String? userId, Map<String, Object?>? fields) {
+  /// Queues an analytics event, then tells the `onEvent` listeners. Null fields are left out.
+  void track(String name, String? userId, Map<String, Object?>? fields, {String? entitlements}) {
     final event = <String, Object?>{'name': name, 'at': DateTime.fromMillisecondsSinceEpoch(_clock(), isUtc: true).toIso8601String()};
     fields?.forEach((k, v) {
       if (v != null) event[k] = v;
@@ -1021,6 +1065,7 @@ class Core {
       final offline = _clock() - _lastFlushFailureAt < flushBackoffMillis;
       _flushSoon(_events.length >= flushAt && !offline ? Duration.zero : flushDelay);
     }());
+    _notify(name, fields, entitlements: entitlements);
   }
 
   void _flushSoon(Duration delay) {

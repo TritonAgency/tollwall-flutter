@@ -18,7 +18,7 @@ Until `tollwall` is on pub.dev, add it from GitHub:
 tollwall:
   git:
     url: https://github.com/TritonAgency/tollwall-flutter.git
-    ref: v0.1.1
+    ref: v0.2.0
 ```
 
 Once it is on pub.dev, use `tollwall: ^0.1.0` instead. The package brings its own dependencies

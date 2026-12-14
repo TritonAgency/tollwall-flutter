@@ -1,3 +1,14 @@
+## 0.2.0
+
+- `Tollwall.onEvent(listener)`: every analytics event the SDK handles (`placement_registered`,
+  `paywall_open`, `paywall_close`, `paywall_decline`, `holdout`, `purchase_start`,
+  `purchase_cancel`, `purchase_fail`, `purchase_complete`, `restore`) and the client-only
+  `entitlements_changed`, as a `TollwallAnalyticsEvent` with flat `properties`, for forwarding to
+  your own analytics tools (SPEC §8.3). Returns a function that removes the listener; a listener
+  that throws is ignored.
+- `ClarityAdapter`: sends those events to Microsoft Clarity as custom tags `tollwall_<key>` and
+  custom events `tollwall_<name>`. You pass Clarity's functions; no new dependency.
+
 ## 0.1.1
 
 - Google Play purchases use the product's `play_store_product_id` from the TollWall configuration.
