@@ -18,8 +18,13 @@ jobs:
           cache: true
       - run: flutter --version
       - run: flutter pub get
-      - run: flutter analyze
+      - run: flutter analyze lib test
       - run: flutter test
+      - name: Analyze the example
+        working-directory: example
+        run: |
+          flutter pub get
+          flutter analyze
       - name: pub.dev package check
         run: dart pub publish --dry-run
       - name: FlutterFlow custom actions compile (web, like FlutterFlow Test Mode)
@@ -38,8 +43,10 @@ jobs:
         with:
           flutter-version: '3.27.4'
           channel: stable
+      # The example and the FlutterFlow check target current Flutter; this job checks the package only.
+      - run: rm -rf example flutterflow
       - run: flutter pub get
-      - run: flutter analyze --no-fatal-infos
+      - run: flutter analyze --no-fatal-infos lib test
       - run: flutter test
 
   example-apk:
