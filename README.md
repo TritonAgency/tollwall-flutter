@@ -23,7 +23,7 @@ dependencies:
   tollwall:
     git:
       url: https://github.com/TritonAgency/tollwall-flutter.git
-      ref: v0.1.0
+      ref: v0.1.1
 ```
 
 Once published: `flutter pub add tollwall`.
@@ -124,9 +124,10 @@ cache, logs one warning, and the calls that need the server throw `TollwallUserS
 
 A product is bought through Google Play or the App Store when its `stores` in the TollWall
 configuration include `play_store` / `app_store` (set the store product id on the product and
-connect the store in the dashboard). App Store product ids come from the configuration. The
-configuration does not include Google Play product ids yet, so the SDK uses the TollWall product
-identifier; if your Play product id differs, map it:
+connect the store in the dashboard). Store product ids come from the configuration
+(`app_store_product_id`, `play_store_product_id`). For Google Play, an entry in `storeProductIds`
+wins when you set one, and a product without a Play product id falls back to its TollWall
+identifier (projects set up before API support for `play_store_product_id`):
 
 ```dart
 TollwallOptions(storeProductIds: {'pro_monthly': 'com.example.pro.monthly'})
@@ -213,8 +214,16 @@ FlutterFlow's generated code.
 
 ## Example app
 
-[`example/`](example/) gates one button with the `premium_feature` placement on a public test key.
-`cd example && flutter run`.
+[`example/`](example/) gates one button with the `premium_feature` placement. It reads your
+project's public **test** key (`tw_pk_test_…`, from the dashboard) at build time; nothing is
+embedded in the repository:
+
+```sh
+cd example && flutter run --dart-define=TOLLWALL_KEY=tw_pk_test_...
+```
+
+Without the define the app runs on the placeholder `tw_pk_test_REPLACE_ME`: the SDK fails open and
+the paywall does not load. The project needs a `premium_feature` placement and a paywall.
 
 ## Verified on device
 

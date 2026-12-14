@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../models.dart';
 
-const sdkVersion = '0.1.0';
+const sdkVersion = '0.1.1';
 
 /// A request that got no answer (offline, DNS, timeout).
 class NetworkError implements Exception {
